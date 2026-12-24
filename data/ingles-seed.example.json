@@ -1,0 +1,91 @@
+{
+  "folderUrl": "",
+  "sources": [
+    {
+      "id": "demo-guia-chunks",
+      "title": "00 - Guía de Estudio: Chunks y Rutina 15+15",
+      "category": "00",
+      "categoryLabel": "Guía Maestra",
+      "driveUrl": "",
+      "mimeType": "text/plain",
+      "excerpt": "Método de 30 minutos diarios (15 min Input + 15 min Output) cazando 2 o 3 chunks por día con corrección rigurosa y reciclaje a los 3, 7 y 14 días.",
+      "contentText": "Rutina 15 min Input (inmersión + caza de 2–3 chunks reales) + 15 min Output (párrafo o audio de 1–2 min con corrección rigurosa de was/were + acción, some/any, pronombre plural them y conectores). Reciclaje espaciado a los días 3, 7 y 14.",
+      "defaultSelected": true
+    },
+    {
+      "id": "demo-conectores",
+      "title": "Conectores Textuales para Lectura Histórica",
+      "category": "03",
+      "categoryLabel": "Apuntes e Infografías",
+      "driveUrl": "",
+      "mimeType": "text/plain",
+      "excerpt": "Secuencia, causa y efecto, contraste, adición y condición para unir oraciones de nivel A2 hacia B1.",
+      "contentText": "Secuencia: first, then, next, afterward, finally. Causa y efecto: because, since, due to, thus, therefore, as a result. Contraste: but, however, although, while, nonetheless. Adición: and, also, moreover, furthermore. Condición: if, unless.",
+      "defaultSelected": true
+    },
+    {
+      "id": "demo-tiempos",
+      "title": "Resumen Rápido: Pasado Simple vs. Continuo y Comparativos",
+      "category": "03",
+      "categoryLabel": "Apuntes e Infografías",
+      "driveUrl": "",
+      "mimeType": "text/plain",
+      "excerpt": "Evitar mezclar was/were con verbos de acción en voz activa; usar didn't + verbo base; comparativos cortos (-er) vs. largos (more).",
+      "contentText": "Pasado simple activo: Subject + V2 (no mezclar was con verbos de acción). Negativa: didn't + verbo base. Pregunta: Did + subject + verbo base. Comparativos: 1 sílaba agrega -er + than (faster, colder, poorer); 2+ sílabas usa more + adj + than (more complex, more expensive).",
+      "defaultSelected": true
+    },
+    {
+      "id": "demo-plan-estudio",
+      "title": "Plan A2 → B1: Historia, Geopolítica y Speaking",
+      "category": "04",
+      "categoryLabel": "Planes y Ejercicios",
+      "driveUrl": "",
+      "mimeType": "text/plain",
+      "excerpt": "Enfoque práctico para consolidar A2 y avanzar hacia B1 con temas históricos y grabaciones breves.",
+      "contentText": "Focos clave: some vs. any en negativas y preguntas, pronombre objeto plural them, fluidez en grabaciones de 1–2 minutos y suavidad en la -g final de gerundios (-ing).",
+      "defaultSelected": true
+    }
+  ],
+  "starterChunks": [
+    {
+      "id": "chunk-from-time-to-time",
+      "phrase": "from time to time",
+      "meaning": "de vez en cuando",
+      "example": "I read military history books from time to time.",
+      "sourceRef": "Guía de Estudio",
+      "review3d": false,
+      "review7d": false,
+      "review14d": false
+    },
+    {
+      "id": "chunk-according-to",
+      "phrase": "according to",
+      "meaning": "según / de acuerdo con",
+      "example": "According to the news, oil prices increased yesterday.",
+      "sourceRef": "Guía de Estudio",
+      "review3d": false,
+      "review7d": false,
+      "review14d": false
+    },
+    {
+      "id": "chunk-in-the-long-run",
+      "phrase": "in the long run",
+      "meaning": "a largo plazo",
+      "example": "Practicing every day helps a lot in the long run.",
+      "sourceRef": "Guía de Estudio",
+      "review3d": false,
+      "review7d": false,
+      "review14d": false
+    },
+    {
+      "id": "chunk-in-terms-of",
+      "phrase": "in terms of",
+      "meaning": "en términos de",
+      "example": "In terms of geopolitics, the 1973 oil crisis changed global alliances.",
+      "sourceRef": "Guía de Estudio",
+      "review3d": false,
+      "review7d": false,
+      "review14d": false
+    }
+  ]
+}

@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // All four collections are flat top-level collections strictly
+    // private to the authenticated document owner (`ownerId`).
+    // Every client query filters with `where('ownerId', '==', uid)`.
+    //
+    // Collection: /sources/{sourceId}
+    // Document ID: `{uid}_{seedId}` (seed) or auto-generated ID
+    // Fields:
+    //   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID
+    //   - title: string (required, 1..240 chars) - Source display title
+    //   - category: string (required, 1..20 chars) - Category code ('00'-'05' or custom)
+    //   - categoryLabel: string (optional, 0..80 chars) - Readable category label
+    //   - driveUrl: string (optional, 0..500 chars, '' or http(s)://) - Source URL
+    //   - mimeType: string (optional, 0..120 chars) - MIME type
+    //   - excerpt: string (optional, 0..500 chars) - Short summary excerpt
+    //   - contentText: string (optional, 0..20000 chars) - Indexed grounding text
+    //   - selected: bool (required) - Active in tutor context
+    //   - createdAt: number (required, immutable, epoch ms > 0) - Creation timestamp
+    //   - updatedAt: number (required, epoch ms >= createdAt) - Last update timestamp
+    //
+    // Collection: /chunks/{chunkId}
+    // Document ID: `{uid}_{seedId}` (seed) or auto-generated ID
+    // Fields:
+    //   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID
+    //   - phrase: string (required, 1..160 chars) - English chunk or expression
+    //   - meaning: string (required, 1..240 chars) - Spanish meaning or usage note
+    //   - example: string (optional, 0..500 chars) - Contextual example sentence
+    //   - sourceRef: string (optional, 0..180 chars) - Origin reference
+    //   - review3d: bool (required) - Day 3 spaced repetition done
+    //   - review7d: bool (required) - Day 7 spaced repetition done
+    //   - review14d: bool (required) - Day 14 spaced repetition done
+    //   - createdAt: number (required, immutable, epoch ms > 0) - Creation timestamp
+    //   - updatedAt: number (required, epoch ms >= createdAt) - Last update timestamp
+    //
+    // Collection: /messages/{messageId}
+    // Document ID: auto-generated ID
+    // Fields:
+    //   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID
+    //   - role: string (required, immutable, 'user' | 'assistant') - Author role
+    //   - content: string (required, 1..20000 chars) - Markdown message body
+    //   - mode: string (optional, 0..60 chars) - Tutor session mode tag
+    //   - interactionId: string (optional, 0..200 chars) - Gemini interaction ID
+    //   - citedSources: list<string> (optional, <= 20 items, each 0..240 chars)
+    //   - createdAt: number (required, immutable, epoch ms > 0) - Creation timestamp
+    //
+    // Collection: /speakingSessions/{sessionId}
+    // Document ID: auto-generated ID
+    // Fields:
+    //   - ownerId: string (required, immutable, 1..128 chars) - Firebase Auth UID
+    //   - durationSec: number (required, 0..3600) - Audio duration in seconds
+    //   - targetChunks: list<string> (optional, <= 12 items, each 0..160 chars)
+    //   - topicHint: string (optional, 0..300 chars) - Chosen speaking prompt
+    //   - transcript: string (required, 0..12000 chars) - Faithful audio transcript
+    //   - feedbackMarkdown: string (required, 0..15000 chars) - Corrective feedback
+    //   - b1Upgrade: string (optional, 0..10000 chars) - Upgraded B1 version
+    //   - followUpQuestion: string (optional, 0..600 chars) - Next speaking prompt
+    //   - errorsDetected: list<string> (optional, <= 12 items, each 0..80 chars)
+    //   - createdAt: number (required, immutable, epoch ms > 0) - Creation timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isExistingDocOwner() {
+      return isAuthenticated() &&
+        resource.data.ownerId == request.auth.uid;
+    }
+
+    function isNewDocOwner() {
+      return isAuthenticated() &&
+        request.resource.data.ownerId == request.auth.uid;
+    }
+
+    function hasRequiredAndAllowedFields(data, requiredFields, allowedFields) {
+      return data.keys().hasAll(requiredFields) &&
+        data.keys().hasOnly(allowedFields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isValidEpochMs(val) {
+      return isNumber(val) &&
+        val > 0 &&
+        val <= request.time.toMillis() + 86400000;
+    }
+
+    function isValidRequiredString(data, field, minLen, maxLen) {
+      return data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalUrl(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() <= maxLen &&
+         (data[field].size() == 0 ||
+          data[field].matches('^https://.*') ||
+          data[field].matches('^http://.*')));
+    }
+
+    function isValidStringItem(items, idx, maxLen) {
+      return items.size() <= idx ||
+        (items[idx] is string && items[idx].size() <= maxLen);
+    }
+
+    function isValidOptionalStringList12(data, field, itemMaxLen) {
+      return !(field in data) ||
+        (data[field] is list &&
+         data[field].size() <= 12 &&
+         isValidStringItem(data[field], 0, itemMaxLen) &&
+         isValidStringItem(data[field], 1, itemMaxLen) &&
+         isValidStringItem(data[field], 2, itemMaxLen) &&
+         isValidStringItem(data[field], 3, itemMaxLen) &&
+         isValidStringItem(data[field], 4, itemMaxLen) &&
+         isValidStringItem(data[field], 5, itemMaxLen) &&
+         isValidStringItem(data[field], 6, itemMaxLen) &&
+         isValidStringItem(data[field], 7, itemMaxLen) &&
+         isValidStringItem(data[field], 8, itemMaxLen) &&
+         isValidStringItem(data[field], 9, itemMaxLen) &&
+         isValidStringItem(data[field], 10, itemMaxLen) &&
+         isValidStringItem(data[field], 11, itemMaxLen));
+    }
+
+    function isValidOptionalStringList20(data, field, itemMaxLen) {
+      return !(field in data) ||
+        (data[field] is list &&
+         data[field].size() <= 20 &&
+         isValidStringItem(data[field], 0, itemMaxLen) &&
+         isValidStringItem(data[field], 1, itemMaxLen) &&
+         isValidStringItem(data[field], 2, itemMaxLen) &&
+         isValidStringItem(data[field], 3, itemMaxLen) &&
+         isValidStringItem(data[field], 4, itemMaxLen) &&
+         isValidStringItem(data[field], 5, itemMaxLen) &&
+         isValidStringItem(data[field], 6, itemMaxLen) &&
+         isValidStringItem(data[field], 7, itemMaxLen) &&
+         isValidStringItem(data[field], 8, itemMaxLen) &&
+         isValidStringItem(data[field], 9, itemMaxLen) &&
+         isValidStringItem(data[field], 10, itemMaxLen) &&
+         isValidStringItem(data[field], 11, itemMaxLen) &&
+         isValidStringItem(data[field], 12, itemMaxLen) &&
+         isValidStringItem(data[field], 13, itemMaxLen) &&
+         isValidStringItem(data[field], 14, itemMaxLen) &&
+         isValidStringItem(data[field], 15, itemMaxLen) &&
+         isValidStringItem(data[field], 16, itemMaxLen) &&
+         isValidStringItem(data[field], 17, itemMaxLen) &&
+         isValidStringItem(data[field], 18, itemMaxLen) &&
+         isValidStringItem(data[field], 19, itemMaxLen));
+    }
+
+    // ===============================================================
+    // Domain Validators (enforced on BOTH create and update)
+    // ===============================================================
+
+    function isValidSource(data) {
+      return hasRequiredAndAllowedFields(
+        data,
+        ['ownerId', 'title', 'category', 'selected', 'createdAt', 'updatedAt'],
+        ['ownerId', 'title', 'category', 'categoryLabel', 'driveUrl', 'mimeType', 'excerpt', 'contentText', 'selected', 'createdAt', 'updatedAt']
+      ) &&
+      isValidRequiredString(data, 'ownerId', 1, 128) &&
+      isValidRequiredString(data, 'title', 1, 240) &&
+      isValidRequiredString(data, 'category', 1, 20) &&
+      isValidOptionalString(data, 'categoryLabel', 80) &&
+      isValidOptionalUrl(data, 'driveUrl', 500) &&
+      isValidOptionalString(data, 'mimeType', 120) &&
+      isValidOptionalString(data, 'excerpt', 500) &&
+      isValidOptionalString(data, 'contentText', 20000) &&
+      data.selected is bool &&
+      isValidEpochMs(data.createdAt) &&
+      isValidEpochMs(data.updatedAt) &&
+      data.updatedAt >= data.createdAt;
+    }
+
+    function isValidChunk(data) {
+      return hasRequiredAndAllowedFields(
+        data,
+        ['ownerId', 'phrase', 'meaning', 'review3d', 'review7d', 'review14d', 'createdAt', 'updatedAt'],
+        ['ownerId', 'phrase', 'meaning', 'example', 'sourceRef', 'review3d', 'review7d', 'review14d', 'createdAt', 'updatedAt']
+      ) &&
+      isValidRequiredString(data, 'ownerId', 1, 128) &&
+      isValidRequiredString(data, 'phrase', 1, 160) &&
+      isValidRequiredString(data, 'meaning', 1, 240) &&
+      isValidOptionalString(data, 'example', 500) &&
+      isValidOptionalString(data, 'sourceRef', 180) &&
+      data.review3d is bool &&
+      data.review7d is bool &&
+      data.review14d is bool &&
+      isValidEpochMs(data.createdAt) &&
+      isValidEpochMs(data.updatedAt) &&
+      data.updatedAt >= data.createdAt;
+    }
+
+    function isValidMessage(data) {
+      return hasRequiredAndAllowedFields(
+        data,
+        ['ownerId', 'role', 'content', 'createdAt'],
+        ['ownerId', 'role', 'content', 'mode', 'interactionId', 'citedSources', 'createdAt']
+      ) &&
+      isValidRequiredString(data, 'ownerId', 1, 128) &&
+      data.role in ['user', 'assistant'] &&
+      isValidRequiredString(data, 'content', 1, 20000) &&
+      isValidOptionalString(data, 'mode', 60) &&
+      isValidOptionalString(data, 'interactionId', 200) &&
+      isValidOptionalStringList20(data, 'citedSources', 240) &&
+      isValidEpochMs(data.createdAt);
+    }
+
+    function isValidSpeakingSession(data) {
+      return hasRequiredAndAllowedFields(
+        data,
+        ['ownerId', 'durationSec', 'transcript', 'feedbackMarkdown', 'createdAt'],
+        ['ownerId', 'durationSec', 'targetChunks', 'topicHint', 'transcript', 'feedbackMarkdown', 'b1Upgrade', 'followUpQuestion', 'errorsDetected', 'createdAt']
+      ) &&
+      isValidRequiredString(data, 'ownerId', 1, 128) &&
+      isNumber(data.durationSec) &&
+      data.durationSec >= 0 &&
+      data.durationSec <= 3600 &&
+      isValidOptionalStringList12(data, 'targetChunks', 160) &&
+      isValidOptionalString(data, 'topicHint', 300) &&
+      isValidRequiredString(data, 'transcript', 0, 12000) &&
+      isValidRequiredString(data, 'feedbackMarkdown', 0, 15000) &&
+      isValidOptionalString(data, 'b1Upgrade', 10000) &&
+      isValidOptionalString(data, 'followUpQuestion', 600) &&
+      isValidOptionalStringList12(data, 'errorsDetected', 80) &&
+      isValidEpochMs(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User's active English bibliography and custom study notes
+    match /sources/{sourceId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isNewDocOwner() && isValidSource(request.resource.data);
+      allow update: if isExistingDocOwner() &&
+        isValidSource(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isExistingDocOwner();
+    }
+
+    // User's tracked language chunks with 3/7/14-day spaced repetition
+    match /chunks/{chunkId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isNewDocOwner() && isValidChunk(request.resource.data);
+      allow update: if isExistingDocOwner() &&
+        isValidChunk(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isExistingDocOwner();
+    }
+
+    // User's tutor conversation history
+    match /messages/{messageId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isNewDocOwner() && isValidMessage(request.resource.data);
+      allow update: if isExistingDocOwner() &&
+        isValidMessage(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'role']);
+      allow delete: if isExistingDocOwner();
+    }
+
+    // User's recorded speaking evaluations and B1 upgrades
+    match /speakingSessions/{sessionId} {
+      allow read: if isExistingDocOwner();
+      allow create: if isNewDocOwner() && isValidSpeakingSession(request.resource.data);
+      allow update: if isExistingDocOwner() &&
+        isValidSpeakingSession(request.resource.data) &&
+        areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isExistingDocOwner();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

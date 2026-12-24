@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+*.log
+firebase-applet-config.json
+.firebaserc
+data/ingles-seed.json

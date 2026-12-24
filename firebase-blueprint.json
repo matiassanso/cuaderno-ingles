@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Source": {
+      "title": "Source",
+      "description": "Bibliographic source or personal note synced from Google Drive INGLES folder.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "title": { "type": "string", "description": "Display title of the source", "maxLength": 240 },
+        "category": { "type": "string", "description": "Category code: 00, 01, 02, 03, 04, 05, or custom", "maxLength": 20 },
+        "categoryLabel": { "type": "string", "description": "Readable category label", "maxLength": 80 },
+        "driveUrl": { "type": "string", "description": "Optional Google Drive or external URL", "maxLength": 500 },
+        "mimeType": { "type": "string", "description": "MIME type of the file or note", "maxLength": 120 },
+        "excerpt": { "type": "string", "description": "Short summary or preview excerpt", "maxLength": 500 },
+        "contentText": { "type": "string", "description": "Indexed text content used to ground tutor responses", "maxLength": 20000 },
+        "selected": { "type": "boolean", "description": "Whether the source is active in the current tutor context" },
+        "createdAt": { "type": "number", "description": "Unix epoch milliseconds when created" },
+        "updatedAt": { "type": "number", "description": "Unix epoch milliseconds when last updated" }
+      },
+      "required": ["ownerId", "title", "category", "selected", "createdAt", "updatedAt"]
+    },
+    "Chunk": {
+      "title": "Chunk",
+      "description": "Language chunk tracked with 3/7/14-day spaced repetition.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "phrase": { "type": "string", "description": "English chunk or natural expression", "maxLength": 160 },
+        "meaning": { "type": "string", "description": "Spanish meaning or usage note", "maxLength": 240 },
+        "example": { "type": "string", "description": "Historical, geopolitical, or daily example sentence", "maxLength": 500 },
+        "sourceRef": { "type": "string", "description": "Where the chunk came from", "maxLength": 180 },
+        "review3d": { "type": "boolean", "description": "Day 3 spaced repetition completed" },
+        "review7d": { "type": "boolean", "description": "Day 7 spaced repetition completed" },
+        "review14d": { "type": "boolean", "description": "Day 14 spaced repetition completed" },
+        "createdAt": { "type": "number", "description": "Unix epoch milliseconds when created" },
+        "updatedAt": { "type": "number", "description": "Unix epoch milliseconds when last updated" }
+      },
+      "required": ["ownerId", "phrase", "meaning", "review3d", "review7d", "review14d", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Tutor chat message grounded in the selected English bibliography.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "role": { "type": "string", "description": "Message author role: user or assistant", "pattern": "^(user|assistant)$" },
+        "content": { "type": "string", "description": "Markdown message body", "maxLength": 20000 },
+        "mode": { "type": "string", "description": "Session mode tag", "maxLength": 60 },
+        "interactionId": { "type": "string", "description": "Gemini interaction ID for stateful follow-up", "maxLength": 200 },
+        "citedSources": {
+          "type": "array",
+          "description": "Titles of sources active during this turn",
+          "items": { "type": "string", "maxLength": 240 }
+        },
+        "createdAt": { "type": "number", "description": "Unix epoch milliseconds when created" }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "SpeakingSession": {
+      "title": "SpeakingSession",
+      "description": "Recorded speaking practice session analyzed with Gemini audio understanding.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the owner", "maxLength": 128 },
+        "durationSec": { "type": "number", "description": "Audio duration in seconds" },
+        "targetChunks": {
+          "type": "array",
+          "description": "Chunks targeted during the recording",
+          "items": { "type": "string", "maxLength": 160 }
+        },
+        "topicHint": { "type": "string", "description": "Optional topic or prompt chosen for the recording", "maxLength": 300 },
+        "transcript": { "type": "string", "description": "Faithful transcript generated from the audio", "maxLength": 12000 },
+        "feedbackMarkdown": { "type": "string", "description": "Detailed corrective feedback covering the 4 error patterns and pronunciation", "maxLength": 15000 },
+        "b1Upgrade": { "type": "string", "description": "Natural B1 upgraded version of the speech", "maxLength": 10000 },
+        "followUpQuestion": { "type": "string", "description": "One-step follow-up speaking prompt", "maxLength": 600 },
+        "errorsDetected": {
+          "type": "array",
+          "description": "Detected recurring speed error tags",
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "createdAt": { "type": "number", "description": "Unix epoch milliseconds when created" }
+      },
+      "required": ["ownerId", "durationSec", "transcript", "feedbackMarkdown", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/sources/{sourceId}": {
+      "schema": "Source",
+      "description": "User's active English bibliography and custom study notes"
+    },
+    "/chunks/{chunkId}": {
+      "schema": "Chunk",
+      "description": "User's tracked language chunks with 3/7/14-day review checkboxes"
+    },
+    "/messages/{messageId}": {
+      "schema": "Message",
+      "description": "User's tutor conversation history"
+    },
+    "/speakingSessions/{sessionId}": {
+      "schema": "SpeakingSession",
+      "description": "User's recorded speaking evaluations and B1 upgrades"
+    }
+  }
+}
