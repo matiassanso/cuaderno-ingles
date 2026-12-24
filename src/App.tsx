@@ -14,6 +14,8 @@ import {
   Menu,
   X,
   ExternalLink,
+  Download,
+  WifiOff,
 } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
@@ -54,10 +56,40 @@ import { SpeakingStudio } from './components/SpeakingStudio';
 import { ChunkTracker } from './components/ChunkTracker';
 import { SettingsDialog } from './components/SettingsDialog';
 import { AddSourceDialog } from './components/AddSourceDialog';
+import { InstallIosDialog } from './components/InstallIosDialog';
 
 type MainTab = 'chat' | 'speaking' | 'chunks';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+
+function readInitialTab(): MainTab {
+  if (typeof window === 'undefined') return 'chat';
+  const param = new URLSearchParams(window.location.search).get('tab');
+  if (param === 'speaking' || param === 'chunks' || param === 'chat') return param;
+  return 'chat';
+}
+
+function isStandaloneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
+function isIosSafari(): boolean {
+  if (typeof window === 'undefined') return false;
+  const ua = window.navigator.userAgent;
+  const isIos = /iPad|iPhone|iPod/.test(ua);
+  const isWebkit = /WebKit/.test(ua);
+  const isOther = /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  return isIos && isWebkit && !isOther;
+}
 
 function formatClock(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -84,7 +116,13 @@ export default function App() {
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<MainTab>('chat');
+  const [activeTab, setActiveTab] = useState<MainTab>(readInitialTab);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(isStandaloneMode);
+  const [installIosOpen, setInstallIosOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
   const [folderUrl, setFolderUrl] = useState('');
   const [seedSources, setSeedSources] = useState<NotebookSource[]>([]);
   const [seedChunks, setSeedChunks] = useState<ChunkItem[]>([]);
@@ -111,6 +149,45 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+    };
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      await deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice.catch(() => null);
+      if (choice?.outcome === 'accepted') {
+        setIsInstalled(true);
+      }
+      setDeferredPrompt(null);
+      return;
+    }
+    if (isIosSafari()) {
+      setInstallIosOpen(true);
+    }
+  };
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -653,6 +730,17 @@ export default function App() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {!isInstalled && (deferredPrompt || isIosSafari()) && (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              aria-label="Instalar aplicación"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Instalar</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
@@ -715,6 +803,18 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {!isOnline && (
+        <div
+          role="status"
+          className="flex items-center gap-2 border-b border-[var(--warning)]/30 bg-[var(--warning-soft)] px-4 py-1.5 text-xs text-[var(--warning)]"
+        >
+          <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Sin conexión — podés consultar tus notas y usar el temporizador; el tutor y Speaking necesitan internet.
+          </span>
+        </div>
+      )}
 
       {authNotice && (
         <div
@@ -872,6 +972,11 @@ export default function App() {
         open={addSourceOpen}
         onClose={() => setAddSourceOpen(false)}
         onAdd={handleAddSource}
+      />
+
+      <InstallIosDialog
+        open={installIosOpen}
+        onClose={() => setInstallIosOpen(false)}
       />
     </div>
   );

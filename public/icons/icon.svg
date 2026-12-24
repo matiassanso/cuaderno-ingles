@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#1d4ed8"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="#93c5fd" stroke-opacity="0.28" stroke-width="6"/>
+  <!-- Left & Right open book pages -->
+  <path d="M104 160 C156 144, 212 152, 250 176 L250 374 C212 350, 156 344, 104 358 Z" fill="#f9f7f2"/>
+  <path d="M408 160 C356 144, 300 152, 262 176 L262 374 C300 350, 356 344, 408 358 Z" fill="#eef2ff"/>
+  <!-- Book spine shadow -->
+  <rect x="250" y="172" width="12" height="206" rx="4" fill="#1e3a8a" fill-opacity="0.35"/>
+  <!-- Gold bookmark ribbon -->
+  <path d="M332 148 L368 148 L368 238 L350 222 L332 238 Z" fill="#f59e0b"/>
+  <!-- Subtle page lines -->
+  <g stroke="#cbd5e1" stroke-width="7" stroke-linecap="round">
+    <line x1="136" y1="222" x2="220" y2="222"/>
+    <line x1="136" y1="252" x2="210" y2="252"/>
+    <line x1="136" y1="282" x2="218" y2="282"/>
+    <line x1="292" y1="282" x2="374" y2="282"/>
+  </g>
+  <!-- Crisp EN monogram badge -->
+  <rect x="132" y="302" width="84" height="36" rx="10" fill="#1d4ed8"/>
+  <text x="174" y="328" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#ffffff" text-anchor="middle" letter-spacing="1.5">EN</text>
+  <!-- Subtle microphone spark dot -->
+  <circle cx="350" cy="316" r="14" fill="#1d4ed8"/>
+  <circle cx="350" cy="316" r="6" fill="#f59e0b"/>
+</svg>

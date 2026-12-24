@@ -1,0 +1,61 @@
+{
+  "name": "Cuaderno de Inglés · A2 → B1",
+  "short_name": "Cuaderno Inglés",
+  "description": "Cuaderno interactivo de inglés A2 → B1 con Speaking Studio, bitácora de chunks (3/7/14 días) y tutor conectado a Gemini.",
+  "lang": "es-AR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f9f7f2",
+  "theme_color": "#1d4ed8",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Speaking Studio",
+      "short_name": "Speaking",
+      "description": "Grabar audio de práctica de 1–2 minutos",
+      "url": "./?tab=speaking",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Bitácora de Chunks",
+      "short_name": "Chunks",
+      "description": "Repasar chunks espaciados (3 / 7 / 14 días)",
+      "url": "./?tab=chunks",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
