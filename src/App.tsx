@@ -11,8 +11,6 @@ import {
   Pause,
   RotateCcw,
   LogOut,
-  Menu,
-  X,
   ExternalLink,
   Download,
   WifiOff,
@@ -144,7 +142,7 @@ export default function App() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addSourceOpen, setAddSourceOpen] = useState(false);
-  const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
+  const [sourcesDrawerOpen, setSourcesDrawerOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<MainTab>(readInitialTab);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -179,6 +177,15 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!sourcesDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSourcesDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sourcesDrawerOpen]);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {
@@ -693,88 +700,141 @@ export default function App() {
   };
 
   const geminiReady = hasServerGeminiKey || Boolean(clientGeminiKey);
-  const timerPhase = timerSeconds < 900 ? 'Input (15m)' : 'Output (15m)';
   const isEmbedded = typeof window !== 'undefined' && window.self !== window.top;
+  const navItems: Array<{ id: MainTab; label: string; icon: React.ReactNode; badge?: number }> = [
+    { id: 'chat', label: 'Tutor', icon: <MessageSquare className="h-4 w-4" aria-hidden="true" /> },
+    { id: 'speaking', label: 'Speaking', icon: <Mic className="h-4 w-4" aria-hidden="true" /> },
+    {
+      id: 'chunks',
+      label: 'Chunks',
+      icon: <BookmarkCheck className="h-4 w-4" aria-hidden="true" />,
+      badge: displayedChunks.length,
+    },
+  ];
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
-      {/* Top Bar */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 sm:px-5">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setMobileSourcesOpen(true)}
-            aria-label="Abrir lista de fuentes"
-            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] lg:hidden"
+      {/* Single Unified Top Bar */}
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/90 px-3 backdrop-blur-md sm:px-5">
+        {/* Left: Compact Editorial Wordmark */}
+        <div className="flex min-w-0 items-center gap-2">
+          <h1
+            className="truncate text-base font-bold tracking-tight sm:text-lg"
+            style={{ fontFamily: 'var(--font-serif)' }}
           >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <div>
-            <h1
-              className="text-base font-bold leading-tight tracking-tight sm:text-lg"
-              style={{ fontFamily: 'var(--font-serif)' }}
+            Cuaderno <span className="font-normal text-[var(--text-muted)]">· A2→B1</span>
+          </h1>
+        </div>
+
+        {/* Center: Desktop Segmented Pill Navigation */}
+        <nav
+          aria-label="Secciones del cuaderno"
+          className="hidden items-center gap-0.5 rounded-full bg-[var(--surface-muted)] p-1 md:flex"
+        >
+          {navItems.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-[var(--surface)] text-[var(--text)] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {typeof tab.badge === 'number' && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none ${
+                      active
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                        : 'bg-[var(--border)]/70 text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Minimal Utility Actions */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Compact 30m Timer Pill */}
+          <div className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 lg:inline-flex">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                timerSeconds < 900 ? 'bg-[var(--accent)]' : 'bg-[var(--success)]'
+              }`}
+              title={timerSeconds < 900 ? 'Fase 1: Input (15m)' : 'Fase 2: Output (15m)'}
+              aria-hidden="true"
+            />
+            <span
+              className="text-xs font-medium tabular-nums"
+              style={{ fontFamily: 'var(--font-mono)' }}
             >
-              Cuaderno de Inglés · A2 → B1
-            </h1>
-            <p className="hidden text-[11px] text-[var(--text-muted)] sm:block">
-              Historia · Historia Militar · Geopolítica · Astropolítica
-            </p>
+              {formatClock(timerSeconds)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setTimerRunning((r) => !r)}
+              aria-label={timerRunning ? 'Pausar temporizador' : 'Iniciar temporizador'}
+              className="rounded-full p-0.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            >
+              {timerRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            </button>
+            {timerSeconds > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setTimerSeconds(0);
+                }}
+                aria-label="Reiniciar temporizador"
+                className="rounded-full p-0.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            )}
           </div>
-        </div>
 
-        {/* 30-min Routine Split Timer */}
-        <div className="hidden items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 md:flex">
-          <span
-            className={`text-[11px] font-semibold ${
-              timerSeconds < 900 ? 'text-[var(--accent-text)]' : 'text-[var(--success)]'
-            }`}
-          >
-            {timerPhase}
-          </span>
-          <span
-            className="text-xs font-semibold tabular-nums"
-            style={{ fontFamily: 'var(--font-mono)' }}
-          >
-            {formatClock(timerSeconds)} / 30:00
-          </span>
+          {/* Fuentes Drawer Toggle */}
           <button
             type="button"
-            onClick={() => setTimerRunning((r) => !r)}
-            aria-label={timerRunning ? 'Pausar temporizador' : 'Iniciar temporizador'}
-            className="rounded-full p-1 hover:bg-[var(--surface-muted)]"
+            onClick={() => setSourcesDrawerOpen(true)}
+            aria-label={`Abrir fuentes (${selectedSources.length} activas)`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium transition hover:bg-[var(--surface-muted)]"
           >
-            {timerRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+            <span className="hidden sm:inline">Fuentes</span>
+            <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[var(--accent-text)]">
+              {selectedSources.length}
+            </span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTimerRunning(false);
-              setTimerSeconds(0);
-            }}
-            aria-label="Reiniciar temporizador"
-            className="rounded-full p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-        </div>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
           {!isInstalled && (deferredPrompt || isIosSafari()) && (
             <button
               type="button"
               onClick={handleInstallClick}
               aria-label="Instalar aplicación"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent-text)] transition hover:opacity-90"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Instalar</span>
             </button>
           )}
+
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium transition hover:bg-[var(--surface-muted)]"
+            title="Configurar clave de Gemini"
+            aria-label="Configurar clave de Gemini"
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium transition hover:bg-[var(--surface-muted)]"
           >
             <span
               className={`h-2 w-2 rounded-full ${
@@ -782,22 +842,21 @@ export default function App() {
               }`}
               aria-hidden="true"
             />
-            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Gemini</span>
+            <KeyRound className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
-            className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+            className="rounded-full border border-[var(--border)] bg-[var(--bg)] p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
           >
-            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            {theme === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
           </button>
 
           {authReady && (
             user ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 {user.photoURL && (
                   <img
                     src={user.photoURL}
@@ -810,18 +869,18 @@ export default function App() {
                   onClick={() => signOutUser()}
                   title="Cerrar sesión"
                   aria-label="Cerrar sesión"
-                  className="rounded-lg border border-[var(--border)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
+                  className="rounded-full border border-[var(--border)] p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--danger)]"
                 >
-                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={ensureSignedIn}
-                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-muted)]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] shadow-sm transition hover:bg-[var(--surface-muted)]"
               >
-                <svg viewBox="0 0 48 48" className="h-4 w-4 shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 48 48" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
                   <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                   <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
                   <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -866,128 +925,123 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Split Layout */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Desktop Sources Sidebar */}
-        <div className="hidden w-[300px] shrink-0 lg:block xl:w-[330px]">
-          <SourcesSidebar
-            sources={displayedSources}
-            folderUrl={folderUrl}
-            onToggleSource={handleToggleSource}
-            onSelectCoreOnly={handleSelectCoreOnly}
-            onOpenAddDialog={() => setAddSourceOpen(true)}
+      {/* Main Content Area (Uncluttered full-width canvas) */}
+      <main className="min-h-0 flex-1 overflow-hidden">
+        {activeTab === 'chat' && (
+          <TutorChat
+            messages={messages}
+            activeSourceCount={selectedSources.length}
+            sending={sendingChat}
+            prefillPrompt={prefillPrompt}
+            onPrefillConsumed={() => setPrefillPrompt('')}
+            onSend={handleSendChat}
+            onNewThread={handleNewThread}
+            errorBanner={chatError}
+            onOpenSources={() => setSourcesDrawerOpen(true)}
+            timerSeconds={timerSeconds}
+            timerRunning={timerRunning}
+            onToggleTimer={() => setTimerRunning((r) => !r)}
+            onResetTimer={() => {
+              setTimerRunning(false);
+              setTimerSeconds(0);
+            }}
+            onGoToSpeaking={() => setActiveTab('speaking')}
           />
-        </div>
-
-        {/* Mobile Sources Drawer */}
-        {mobileSourcesOpen && (
-          <div className="fixed inset-0 z-40 flex lg:hidden">
-            <div
-              className="fixed inset-0 bg-black/45"
-              onClick={() => setMobileSourcesOpen(false)}
-              aria-hidden="true"
-            />
-            <div className="relative z-10 flex h-full w-[86vw] max-w-[330px] flex-col bg-[var(--surface)] shadow-xl">
-              <div className="flex items-center justify-end border-b border-[var(--border)] px-3 py-2">
-                <button
-                  type="button"
-                  onClick={() => setMobileSourcesOpen(false)}
-                  aria-label="Cerrar fuentes"
-                  className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1">
-                <SourcesSidebar
-                  sources={displayedSources}
-                  folderUrl={folderUrl}
-                  onToggleSource={handleToggleSource}
-                  onSelectCoreOnly={handleSelectCoreOnly}
-                  onOpenAddDialog={() => {
-                    setMobileSourcesOpen(false);
-                    setAddSourceOpen(true);
-                  }}
-                />
-              </div>
-            </div>
-          </div>
         )}
 
-        {/* Center Workspace */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <nav
-            aria-label="Secciones del cuaderno"
-            className="flex shrink-0 items-center gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 sm:px-5"
-          >
-            {[
-              { id: 'chat' as MainTab, label: 'Tutor Gemini', icon: <MessageSquare className="h-4 w-4" aria-hidden="true" /> },
-              { id: 'speaking' as MainTab, label: 'Speaking (Audio)', icon: <Mic className="h-4 w-4" aria-hidden="true" /> },
-              { id: 'chunks' as MainTab, label: `Chunks (${displayedChunks.length})`, icon: <BookmarkCheck className="h-4 w-4" aria-hidden="true" /> },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  activeTab === tab.id
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                    : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]'
+        {activeTab === 'speaking' && (
+          <SpeakingStudio
+            chunks={displayedChunks}
+            sessions={speakingSessions}
+            analyzing={analyzingAudio}
+            preselectedChunks={preselectedSpeakingChunks}
+            onAnalyzeAudio={handleAnalyzeSpeaking}
+            onDeleteSession={handleDeleteSpeakingSession}
+            errorBanner={speakingError}
+          />
+        )}
+
+        {activeTab === 'chunks' && (
+          <ChunkTracker
+            chunks={displayedChunks}
+            onAddChunk={handleAddChunk}
+            onToggleReview={handleToggleChunkReview}
+            onDeleteChunk={handleDeleteChunk}
+            onPracticeSpeaking={(phrases) => {
+              setPreselectedSpeakingChunks(phrases);
+              setActiveTab('speaking');
+            }}
+            onPracticeMission={(phrases) => {
+              setPrefillPrompt(
+                `Armá una mini-misión dinámica de 5 minutos (estilo Crisis Room o análisis histórico) reutilizando estos chunks: ${phrases.map((p) => `"${p}"`).join(', ')} junto con al menos 2 conectores de mi Infografía de Conectores Textuales. Incluí 1 frase con error escondido de was/acción, some/any o them.`
+              );
+              setActiveTab('chat');
+            }}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navegación principal"
+        className="flex shrink-0 items-center justify-around border-t border-[var(--border)] bg-[var(--surface)]/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-md md:hidden"
+      >
+        {navItems.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
+                active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-3 py-1 transition ${
+                  active ? 'bg-[var(--accent-soft)]' : ''
                 }`}
               >
                 {tab.icon}
+              </span>
+              <span>
                 {tab.label}
-              </button>
-            ))}
-          </nav>
+                {typeof tab.badge === 'number' ? ` (${tab.badge})` : ''}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
-          <div className="min-h-0 flex-1 overflow-hidden">
-            {activeTab === 'chat' && (
-              <TutorChat
-                messages={messages}
-                activeSourceCount={selectedSources.length}
-                sending={sendingChat}
-                prefillPrompt={prefillPrompt}
-                onPrefillConsumed={() => setPrefillPrompt('')}
-                onSend={handleSendChat}
-                onNewThread={handleNewThread}
-                errorBanner={chatError}
-              />
-            )}
-
-            {activeTab === 'speaking' && (
-              <SpeakingStudio
-                chunks={displayedChunks}
-                sessions={speakingSessions}
-                analyzing={analyzingAudio}
-                preselectedChunks={preselectedSpeakingChunks}
-                onAnalyzeAudio={handleAnalyzeSpeaking}
-                onDeleteSession={handleDeleteSpeakingSession}
-                errorBanner={speakingError}
-              />
-            )}
-
-            {activeTab === 'chunks' && (
-              <ChunkTracker
-                chunks={displayedChunks}
-                onAddChunk={handleAddChunk}
-                onToggleReview={handleToggleChunkReview}
-                onDeleteChunk={handleDeleteChunk}
-                onPracticeSpeaking={(phrases) => {
-                  setPreselectedSpeakingChunks(phrases);
-                  setActiveTab('speaking');
-                }}
-                onPracticeMission={(phrases) => {
-                  setPrefillPrompt(
-                    `Armá una mini-misión dinámica de 5 minutos (estilo Crisis Room o análisis histórico) reutilizando estos chunks: ${phrases.map((p) => `"${p}"`).join(', ')} junto con al menos 2 conectores de mi Infografía de Conectores Textuales. Incluí 1 frase con error escondido de was/acción, some/any o them.`
-                  );
-                  setActiveTab('chat');
-                }}
-              />
-            )}
+      {/* Unified Slide-Over Sources Drawer */}
+      {sourcesDrawerOpen && (
+        <div
+          className="fixed inset-0 z-40 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Panel de fuentes"
+        >
+          <div
+            className="fixed inset-0 bg-black/35 backdrop-blur-[2px]"
+            onClick={() => setSourcesDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="drawer-enter relative z-10 flex h-full w-[88vw] max-w-[360px] flex-col border-r border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+            <SourcesSidebar
+              sources={displayedSources}
+              folderUrl={folderUrl}
+              onToggleSource={handleToggleSource}
+              onSelectCoreOnly={handleSelectCoreOnly}
+              onOpenAddDialog={() => {
+                setSourcesDrawerOpen(false);
+                setAddSourceOpen(true);
+              }}
+              onClose={() => setSourcesDrawerOpen(false)}
+            />
           </div>
-        </main>
-      </div>
+        </div>
+      )}
 
       <SettingsDialog
         open={settingsOpen}

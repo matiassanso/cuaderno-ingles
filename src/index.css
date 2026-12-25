@@ -2,22 +2,27 @@
 
 :root {
   color-scheme: light;
-  --bg: #f9f7f2;
+  --bg: #f7f4ee;
   --surface: #ffffff;
-  --surface-muted: #f1ede4;
-  --surface-tint: #eef3fb;
-  --border: #e2dcd0;
-  --text: #1c1917;
-  --text-muted: #57534e;
-  --accent: #1d4ed8;
-  --accent-soft: #dbeafe;
-  --accent-text: #1e40af;
+  --surface-muted: #efeae0;
+  --surface-tint: #eef3fa;
+  --border: #e6dfd3;
+  --text: #181715;
+  --text-muted: #615c55;
+  --accent: #1e4477;
+  --accent-soft: #dce8f8;
+  --accent-text: #173866;
+  --warm: #c85a32;
+  --warm-soft: #fae8e0;
+  --warm-text: #9a3e1c;
   --success: #15803d;
   --success-soft: #dcfce7;
   --warning: #b45309;
   --warning-soft: #fef3c7;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
+  --danger: #be123c;
+  --danger-soft: #ffe4e6;
+  --shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04), 0 4px 12px -2px rgba(24, 23, 21, 0.05);
+  --shadow-md: 0 8px 24px -6px rgba(24, 23, 21, 0.09), 0 2px 6px -1px rgba(24, 23, 21, 0.04);
   --font-serif: "Newsreader", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -25,22 +30,27 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111317;
-  --surface: #181b21;
-  --surface-muted: #20242c;
-  --surface-tint: #172033;
-  --border: #2c313c;
-  --text: #f3f1ed;
-  --text-muted: #a1a1aa;
-  --accent: #60a5fa;
-  --accent-soft: #1e3a5f;
-  --accent-text: #93c5fd;
+  --bg: #0f1217;
+  --surface: #171c24;
+  --surface-muted: #1f2631;
+  --surface-tint: #192436;
+  --border: #28303e;
+  --text: #f2efe9;
+  --text-muted: #9ca3af;
+  --accent: #6fa8f5;
+  --accent-soft: #1c3152;
+  --accent-text: #a4c9fb;
+  --warm: #f08b63;
+  --warm-soft: #3a2219;
+  --warm-text: #f7b296;
   --success: #4ade80;
   --success-soft: #143322;
   --warning: #fbbf24;
   --warning-soft: #3b2a10;
-  --danger: #f87171;
-  --danger-soft: #3f1d1d;
+  --danger: #fb7185;
+  --danger-soft: #3b1721;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.48), 0 2px 6px -1px rgba(0, 0, 0, 0.32);
 }
 
 html, body, #root {
@@ -53,13 +63,193 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Surfaces & tactile depth */
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-interactive {
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-interactive {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+  .card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+  .card-interactive:active {
+    transform: scale(0.99);
+  }
+}
+
+/* Entrance & drawer motion */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes micPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-enter {
+    animation: fadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .drawer-enter {
+    animation: slideInLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .mic-ring {
+    position: relative;
+  }
+  .mic-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 2px solid var(--warm);
+    pointer-events: none;
+    animation: micPulseRing 1.6s ease-out infinite;
+  }
+}
+
+/* Native <details> smooth accordion (Modern Web Guidance) */
+details.smooth-accordion > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.smooth-accordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.smooth-accordion > summary::before {
+  content: "";
+  inline-size: 0.95em;
+  block-size: 0.95em;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+  opacity: 0.72;
+}
+
+details.smooth-accordion[open] > summary::before {
+  rotate: 0deg;
+}
+
+details.smooth-accordion::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+details.smooth-accordion:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details.smooth-accordion > summary::before {
+    transition: rotate 200ms ease;
+  }
+  details.smooth-accordion::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 250ms;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Tactile 3D Flashcard Flip */
+.flip-stage {
+  perspective: 1200px;
+}
+
+.flip-inner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+}
+
+.flip-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face-back {
+  transform: rotateY(180deg);
+}
+
+.flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flip-inner {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner.is-flipped {
+    transform: none;
+  }
+  .flip-inner:not(.is-flipped) .flip-face-back {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .flip-inner.is-flipped .flip-face-front {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .flip-inner.is-flipped .flip-face-back {
+    transform: none;
+  }
+}
+
 /* Native <dialog> modal scroll containment (Modern Web Guidance) */
 dialog:modal {
   overscroll-behavior: contain;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: 1.25rem;
   box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.25);
   max-width: min(560px, calc(100vw - 2rem));
   width: 100%;
@@ -70,21 +260,21 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(3px);
 }
 
 /* Markdown output styling */
 .notebook-prose {
   font-size: 0.9375rem;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--text);
 }
 .notebook-prose p {
-  margin: 0.4rem 0;
+  margin: 0.45rem 0;
 }
 .notebook-prose ul, .notebook-prose ol {
-  margin: 0.4rem 0;
+  margin: 0.45rem 0;
   padding-left: 1.35rem;
 }
 .notebook-prose ul {
@@ -94,7 +284,7 @@ dialog::backdrop {
   list-style-type: decimal;
 }
 .notebook-prose li {
-  margin: 0.2rem 0;
+  margin: 0.25rem 0;
 }
 .notebook-prose strong {
   font-weight: 600;
@@ -109,13 +299,13 @@ dialog::backdrop {
 }
 .notebook-prose blockquote {
   border-left: 3px solid var(--accent);
-  padding-left: 0.75rem;
+  padding-left: 0.85rem;
   color: var(--text-muted);
-  margin: 0.5rem 0;
+  margin: 0.55rem 0;
 }
 .notebook-prose h1, .notebook-prose h2, .notebook-prose h3, .notebook-prose h4 {
   font-weight: 600;
-  margin-top: 0.75rem;
+  margin-top: 0.8rem;
   margin-bottom: 0.25rem;
   color: var(--text);
 }

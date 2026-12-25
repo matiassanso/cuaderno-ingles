@@ -6,11 +6,14 @@ import {
   Sparkles,
   Loader2,
   Trash2,
-  History,
   Volume2,
   AlertCircle,
   CheckCircle2,
   ArrowRight,
+  RefreshCw,
+  Pencil,
+  Check,
+  Copy,
 } from 'lucide-react';
 import type { ChunkItem, SpeakingSession } from '../types';
 import { WavRecorder, blobToBase64, type RecordedAudio } from '../utils/wavRecorder';
@@ -61,7 +64,7 @@ export function SpeakingStudio({
 
   const [recording, setRecording] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [levels, setLevels] = useState<number[]>(new Array(24).fill(0.08));
+  const [levels, setLevels] = useState<number[]>(new Array(28).fill(0.08));
   const [audio, setAudio] = useState<RecordedAudio | null>(null);
   const [uploadedInfo, setUploadedInfo] = useState<{
     base64: string;
@@ -71,11 +74,15 @@ export function SpeakingStudio({
     durationSec: number;
   } | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
+  const [topicIndex, setTopicIndex] = useState(0);
   const [topicHint, setTopicHint] = useState(TOPIC_PROMPTS[0]);
+  const [editingTopic, setEditingTopic] = useState(false);
+  const [showAllChunks, setShowAllChunks] = useState(false);
   const [selectedChunks, setSelectedChunks] = useState<string[]>(() =>
     chunks.slice(0, 2).map((c) => c.phrase)
   );
   const [activeResult, setActiveResult] = useState<SpeakingSession | null>(null);
+  const [copiedB1, setCopiedB1] = useState(false);
 
   useEffect(() => {
     if (preselectedChunks.length > 0) {
@@ -103,6 +110,13 @@ export function SpeakingStudio({
     );
   };
 
+  const cycleTopic = () => {
+    const nextIdx = (topicIndex + 1) % TOPIC_PROMPTS.length;
+    setTopicIndex(nextIdx);
+    setTopicHint(TOPIC_PROMPTS[nextIdx]);
+    setEditingTopic(false);
+  };
+
   const startRecording = async () => {
     setMicError(null);
     if (audio?.url) URL.revokeObjectURL(audio.url);
@@ -122,7 +136,17 @@ export function SpeakingStudio({
         setElapsedSec((Date.now() - started) / 1000);
       }, 200);
       levelRef.current = window.setInterval(() => {
-        setLevels(rec.getLevelData());
+        const raw = rec.getLevelData();
+        // Smoothly map level array to 28 symmetrical bars
+        if (raw.length === 28) {
+          setLevels(raw);
+        } else {
+          const next = Array.from({ length: 28 }, (_, i) => {
+            const idx = Math.min(raw.length - 1, Math.floor((i / 28) * raw.length));
+            return raw[idx] ?? 0.08;
+          });
+          setLevels(next);
+        }
       }, 80);
     } catch (err) {
       setMicError(
@@ -140,7 +164,7 @@ export function SpeakingStudio({
       window.clearInterval(levelRef.current);
       levelRef.current = null;
     }
-    setLevels(new Array(24).fill(0.08));
+    setLevels(new Array(28).fill(0.08));
     setRecording(false);
     const rec = recorderRef.current;
     recorderRef.current = null;
@@ -175,7 +199,8 @@ export function SpeakingStudio({
       flac: 'audio/flac',
     };
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
-    const mimeType = mimeMap[ext] || (file.type && file.type.startsWith('audio/') ? file.type : 'audio/wav');
+    const mimeType =
+      mimeMap[ext] || (file.type && file.type.startsWith('audio/') ? file.type : 'audio/wav');
     const base64 = await blobToBase64(file);
     const url = URL.createObjectURL(file);
     setUploadedInfo({ base64, mimeType, url, name: file.name, durationSec: 0 });
@@ -208,160 +233,190 @@ export function SpeakingStudio({
     }
   };
 
+  const handleCopyB1 = async (text: string) => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setCopiedB1(true);
+    window.setTimeout(() => setCopiedB1(false), 1800);
+  };
+
   const currentPlaybackUrl = audio?.url || uploadedInfo?.url || null;
   const targetProgress = Math.min(100, (elapsedSec / 120) * 100);
+  const visibleChunks = showAllChunks ? chunks : chunks.slice(0, 6);
 
   return (
-    <div className="thin-scroll h-full overflow-y-auto px-4 py-5 sm:px-6">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <header>
+    <div className="thin-scroll h-full overflow-y-auto px-4 py-6 sm:px-6">
+      <div className="panel-enter mx-auto max-w-3xl space-y-6">
+        <header className="text-center">
           <h2
-            className="text-2xl font-semibold tracking-tight"
+            className="text-2xl font-semibold tracking-tight sm:text-3xl"
             style={{ fontFamily: 'var(--font-serif)' }}
           >
-            Speaking Studio · Grabación y Corrección
+            Speaking Studio
           </h2>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Grabate 1–2 minutos hablando sin frenarte a buscar la frase perfecta. Después recibís transcripción real, auditoría de tus 4 errores y una versión B1 natural.
+          <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+            Hablá 1–2 minutos sin frenarte y recibí transcripción, corrección y versión B1.
           </p>
         </header>
 
         {(errorBanner || micError) && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]"
+            className="flex items-start gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-3.5 text-xs text-[var(--danger)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorBanner || micError}</span>
           </div>
         )}
 
-        {/* Recording Card */}
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_1fr]">
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="topic-hint" className="block text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Consigna para hablar
-                </label>
-                <textarea
-                  id="topic-hint"
-                  rows={2}
-                  value={topicHint}
-                  onChange={(e) => setTopicHint(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm focus:border-[var(--accent)] focus:outline-none"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {TOPIC_PROMPTS.map((tp, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setTopicHint(tp)}
-                      className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[11px] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
-                    >
-                      Idea {idx + 1}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                  Chunks objetivo en este audio
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {chunks.slice(0, 10).map((c) => {
-                    const active = selectedChunks.includes(c.phrase);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => toggleChunk(c.phrase)}
-                        className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                          active
-                            ? 'bg-[var(--accent)] text-white'
-                            : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
-                        }`}
-                      >
-                        {c.phrase}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Tactile Recorder Controls */}
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-5 text-center">
-              <div className="flex h-12 w-full items-center justify-center gap-1" aria-hidden="true">
-                {levels.map((lv, i) => (
-                  <span
-                    key={i}
-                    className={`w-1.5 rounded-full transition-all duration-75 ${
-                      recording ? 'bg-[var(--danger)]' : 'bg-[var(--border)]'
-                    }`}
-                    style={{ height: `${Math.round(lv * 44)}px` }}
-                  />
-                ))}
-              </div>
-
-              <p
-                className="mt-2 text-2xl font-semibold tabular-nums"
-                style={{ fontFamily: 'var(--font-mono)' }}
-              >
-                {formatTimer(elapsedSec)}
+        {/* Hero Recorder Card */}
+        <section className="surface-card rounded-3xl p-5 sm:p-7">
+          {/* Interactive Topic Banner */}
+          <div className="rounded-2xl bg-[var(--bg)] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Consigna actual
               </p>
-              <div className="mt-1.5 h-1.5 w-full max-w-[200px] overflow-hidden rounded-full bg-[var(--surface-muted)]">
-                <div
-                  className={`h-full transition-all ${elapsedSec >= 60 ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'}`}
-                  style={{ width: `${targetProgress}%` }}
-                />
-              </div>
-              <p className="mt-1 text-[11px] text-[var(--text-muted)]">Meta recomendada: 01:00 – 02:00</p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                {!recording ? (
-                  <button
-                    type="button"
-                    onClick={startRecording}
-                    className="inline-flex items-center gap-2 rounded-full bg-[var(--danger)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"
-                  >
-                    <Mic className="h-4 w-4" aria-hidden="true" />
-                    {currentPlaybackUrl ? 'Grabar de nuevo' : 'Grabar audio'}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={stopRecording}
-                    className="inline-flex items-center gap-2 rounded-full bg-[var(--text)] px-5 py-2.5 text-sm font-semibold text-[var(--bg)] shadow-sm transition hover:opacity-90"
-                  >
-                    <Square className="h-4 w-4 fill-current" aria-hidden="true" />
-                    Detener
-                  </button>
-                )}
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="audio/wav,audio/mp3,audio/mpeg,audio/ogg,audio/aac,audio/flac"
-                  onChange={handleFileUpload}
-                  className="hidden"
-                />
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--text)] transition hover:bg-[var(--surface-muted)]"
+                  onClick={cycleTopic}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
                 >
-                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  Subir audio
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  <span>Cambiar tema</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingTopic((prev) => !prev)}
+                  aria-expanded={editingTopic}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    editingTopic
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                  <span>{editingTopic ? 'Listo' : 'Editar'}</span>
                 </button>
               </div>
             </div>
+
+            {editingTopic ? (
+              <textarea
+                id="topic-hint"
+                aria-label="Editar consigna para hablar"
+                autoFocus
+                rows={2}
+                value={topicHint}
+                onChange={(e) => setTopicHint(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm leading-relaxed focus:border-[var(--accent)] focus:outline-none"
+              />
+            ) : (
+              <p
+                className="mt-2 text-base font-medium leading-snug text-[var(--text)] sm:text-lg"
+                style={{ fontFamily: 'var(--font-serif)' }}
+              >
+                “{topicHint}”
+              </p>
+            )}
           </div>
 
+          {/* Centerpiece Tactile Recorder Stage */}
+          <div className="flex flex-col items-center py-7 text-center">
+            {/* Live 28-bar Waveform */}
+            <div
+              className="flex h-12 w-full max-w-sm items-center justify-center gap-1"
+              aria-hidden="true"
+            >
+              {levels.map((lv, i) => (
+                <span
+                  key={i}
+                  className={`w-1.5 rounded-full transition-all duration-75 ${
+                    recording ? 'bg-[var(--warm)]' : 'bg-[var(--border)]'
+                  }`}
+                  style={{ height: `${Math.max(4, Math.round(lv * 44))}px` }}
+                />
+              ))}
+            </div>
+
+            {/* Mono Timer + 1:00 Milestone Bar */}
+            <p
+              className="mt-3 text-3xl font-semibold tabular-nums tracking-tight"
+              style={{ fontFamily: 'var(--font-mono)' }}
+            >
+              {formatTimer(elapsedSec)}
+            </p>
+            <div className="relative mt-2 h-1.5 w-full max-w-[240px] rounded-full bg-[var(--surface-muted)]">
+              <div
+                className={`h-full rounded-full transition-all duration-200 ${
+                  elapsedSec >= 60 ? 'bg-[var(--success)]' : 'bg-[var(--warm)]'
+                }`}
+                style={{ width: `${targetProgress}%` }}
+              />
+              {/* 01:00 milestone tick */}
+              <span
+                className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--text-muted)]/45"
+                style={{ left: '50%' }}
+                title="Meta mínima: 01:00"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">
+              Meta recomendada: 01:00 – 02:00
+            </p>
+
+            {/* Primary Circular Record / Stop Button */}
+            <div className="mt-5 flex flex-col items-center gap-3">
+              {!recording ? (
+                <button
+                  type="button"
+                  onClick={startRecording}
+                  aria-label={currentPlaybackUrl ? 'Grabar de nuevo' : 'Grabar audio'}
+                  className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--warm)] text-white shadow-md transition hover:scale-105 hover:opacity-95 active:scale-95"
+                >
+                  <Mic className="h-7 w-7" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopRecording}
+                  aria-label="Detener grabación"
+                  className="mic-ring inline-flex h-16 w-16 items-center justify-center rounded-full bg-[var(--text)] text-[var(--bg)] shadow-md transition hover:opacity-90"
+                >
+                  <Square className="h-6 w-6 fill-current" aria-hidden="true" />
+                </button>
+              )}
+
+              <span className="text-xs font-medium text-[var(--text-muted)]">
+                {recording
+                  ? 'Grabando… tocá para detener'
+                  : currentPlaybackUrl
+                  ? 'Tocá para volver a grabar'
+                  : 'Tocá para empezar a grabar'}
+              </span>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="audio/wav,audio/mp3,audio/mpeg,audio/ogg,audio/aac,audio/flac"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Subir archivo de audio</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Ready-to-Analyze Bar */}
           {currentPlaybackUrl && (
-            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--surface-tint)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-1 items-center gap-3">
+            <div className="panel-enter mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--accent)]/30 bg-[var(--surface-tint)] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-1 items-center gap-2.5">
                 <Volume2 className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
                 <audio controls src={currentPlaybackUrl} className="h-9 w-full max-w-md" />
                 {uploadedInfo && (
@@ -370,12 +425,12 @@ export function SpeakingStudio({
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={discardRecording}
                   aria-label="Descartar audio"
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text-muted)] transition hover:text-[var(--danger)]"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -383,38 +438,77 @@ export function SpeakingStudio({
                   type="button"
                   disabled={analyzing}
                   onClick={handleAnalyze}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
                 >
                   {analyzing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Analizando audio…
+                      <span>Analizando…</span>
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
-                      Analizar Speaking
+                      <span>Analizar con Gemini</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
           )}
+
+          {/* Compact Target Chunks Strip */}
+          {chunks.length > 0 && (
+            <div className="border-t border-[var(--border)] pt-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs text-[var(--text-muted)]">
+                  Chunks para incluir (opcional):
+                </span>
+                {visibleChunks.map((c) => {
+                  const active = selectedChunks.includes(c.phrase);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleChunk(c.phrase)}
+                      aria-pressed={active}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                        active
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {c.phrase}
+                    </button>
+                  );
+                })}
+                {chunks.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllChunks((prev) => !prev)}
+                    className="rounded-full px-2.5 py-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                  >
+                    {showAllChunks ? 'Ver menos' : `+${chunks.length - 6} más`}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
-        {/* Active Evaluation Result */}
+        {/* Structured Evaluation Result */}
         {activeResult && (
-          <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <section className="surface-card panel-enter space-y-5 rounded-3xl p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3.5">
               <div>
                 <h3
-                  className="text-lg font-semibold"
+                  className="text-xl font-semibold"
                   style={{ fontFamily: 'var(--font-serif)' }}
                 >
-                  Evaluación del Speaking
+                  Evaluación
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  {new Date(activeResult.createdAt).toLocaleString('es-AR')} · {formatTimer(activeResult.durationSec || 0)}
+                  {new Date(activeResult.createdAt).toLocaleString('es-AR')} ·{' '}
+                  {formatTimer(activeResult.durationSec || 0)}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -436,40 +530,65 @@ export function SpeakingStudio({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Transcripción fiel
-              </p>
-              <p className="mt-1.5 text-sm italic leading-relaxed text-[var(--text)]">
-                “{activeResult.transcript}”
-              </p>
-            </div>
-
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                Corrección, chunks y pronunciación
-              </p>
-              <MarkdownContent text={activeResult.feedbackMarkdown} />
-            </div>
-
+            {/* Highlighted B1 Upgrade */}
             {activeResult.b1Upgrade && (
-              <div className="rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] p-3.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--success)]">
-                  Versión mejorada nivel B1
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--text)]">
+              <div className="rounded-2xl border border-[var(--success)]/30 bg-[var(--success-soft)] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--success)]">
+                    Versión B1 Natural
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyB1(activeResult.b1Upgrade || '')}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-[var(--success)] transition hover:bg-[var(--surface)]/50"
+                  >
+                    {copiedB1 ? (
+                      <>
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        <span>Copiado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Copiar</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text)]">
                   {activeResult.b1Upgrade}
                 </p>
               </div>
             )}
 
+            {/* Corrections & Pronunciation */}
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Corrección y pronunciación
+              </p>
+              <MarkdownContent text={activeResult.feedbackMarkdown} />
+            </div>
+
+            {/* Collapsible Transcript */}
+            {activeResult.transcript && (
+              <details className="smooth-accordion rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3">
+                <summary className="text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
+                  Transcripción literal
+                </summary>
+                <p className="mt-2.5 text-sm italic leading-relaxed text-[var(--text)]">
+                  “{activeResult.transcript}”
+                </p>
+              </details>
+            )}
+
+            {/* Follow-up Speaking Challenge */}
             {activeResult.followUpQuestion && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--surface-tint)] p-3.5">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent)]/25 bg-[var(--surface-tint)] p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
                     Siguiente reto oral
                   </p>
-                  <p className="mt-0.5 text-sm font-medium text-[var(--text)]">
+                  <p className="mt-1 text-sm font-medium text-[var(--text)]">
                     {activeResult.followUpQuestion}
                   </p>
                 </div>
@@ -477,11 +596,12 @@ export function SpeakingStudio({
                   type="button"
                   onClick={() => {
                     setTopicHint(activeResult.followUpQuestion || '');
-                    startRecording();
+                    setEditingTopic(false);
+                    void startRecording();
                   }}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--warm)] px-3.5 py-2 text-xs font-semibold text-white transition hover:opacity-90"
                 >
-                  Responder grabando
+                  <span>Responder grabando</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
@@ -489,21 +609,20 @@ export function SpeakingStudio({
           </section>
         )}
 
-        {/* History */}
+        {/* Collapsible History Accordion */}
         {sessions.length > 0 && (
-          <section className="space-y-2.5">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-muted)]">
-              <History className="h-4 w-4" aria-hidden="true" />
+          <details className="smooth-accordion surface-card rounded-2xl p-4">
+            <summary className="text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
               Historial de grabaciones ({sessions.length})
-            </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {sessions.map((s) => (
                 <div
                   key={s.id}
                   className={`flex items-start justify-between gap-2 rounded-xl border p-3 transition ${
                     activeResult?.id === s.id
-                      ? 'border-[var(--accent)] bg-[var(--surface-tint)]'
-                      : 'border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]/60'
+                      ? 'border-[var(--accent)]/50 bg-[var(--surface-tint)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-muted)]/60'
                   }`}
                 >
                   <button
@@ -515,22 +634,22 @@ export function SpeakingStudio({
                       {s.topicHint || s.transcript.slice(0, 60)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                      {new Date(s.createdAt).toLocaleDateString('es-AR')} · {formatTimer(s.durationSec)} ·{' '}
-                      {s.errorsDetected.length} obs.
+                      {new Date(s.createdAt).toLocaleDateString('es-AR')} ·{' '}
+                      {formatTimer(s.durationSec)} · {s.errorsDetected.length} obs.
                     </p>
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteSession(s.id)}
                     aria-label="Eliminar sesión"
-                    className="rounded p-1 text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    className="rounded-lg p-1 text-[var(--text-muted)] transition hover:text-[var(--danger)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ))}
             </div>
-          </section>
+          </details>
         )}
       </div>
     </div>
