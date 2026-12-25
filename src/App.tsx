@@ -590,6 +590,9 @@ export default function App() {
             phrase: c.phrase,
             meaning: c.meaning,
             example: c.example || '',
+            review3d: Boolean(c.review3d),
+            review7d: Boolean(c.review7d),
+            review14d: Boolean(c.review14d),
           })),
         }),
       });
@@ -973,7 +976,7 @@ export default function App() {
             }}
             onPracticeMission={(phrases) => {
               setPrefillPrompt(
-                `Armá una mini-misión dinámica de 5 minutos (estilo Crisis Room o análisis histórico) reutilizando estos chunks: ${phrases.map((p) => `"${p}"`).join(', ')} junto con al menos 2 conectores de mi Infografía de Conectores Textuales. Incluí 1 frase con error escondido de was/acción, some/any o them.`
+                `Repaso: armá un desafío ágil (de un solo paso) para reutilizar estos chunks de mi bitácora: ${phrases.map((p) => `"${p}"`).join(', ')}. Incluí un breve Word Bank si hace falta y vigilá mis 7 errores críticos.`
               );
               setActiveTab('chat');
             }}

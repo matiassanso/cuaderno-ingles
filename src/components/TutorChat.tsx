@@ -5,8 +5,7 @@ import {
   Check,
   Sparkles,
   BookMarked,
-  ShieldAlert,
-  Crosshair,
+  PenLine,
   MessageSquarePlus,
   Loader2,
   Play,
@@ -14,6 +13,15 @@ import {
   RotateCcw,
   ArrowRight,
   BookOpen,
+  Repeat,
+  ChevronDown,
+  ChevronUp,
+  BookText,
+  Headphones,
+  Mic,
+  GraduationCap,
+  AlertTriangle,
+  Wrench,
 } from 'lucide-react';
 import type { ChatMessage, ChatMode } from '../types';
 import { MarkdownContent } from './MarkdownContent';
@@ -35,50 +43,86 @@ interface TutorChatProps {
   onGoToSpeaking: () => void;
 }
 
-const MODE_CHIPS: Array<{
+interface CommandChip {
   id: ChatMode;
   label: string;
+  command: string;
   icon: React.ReactNode;
-  template: string;
-}> = [
+}
+
+const PRIMARY_CHIPS: CommandChip[] = [
   {
-    id: 'corregir',
-    label: 'Corregir',
-    icon: <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />,
-    template:
-      'Corregí estas oraciones auditando was/were + acción, some/any, them y conectores:\n"',
-  },
-  {
-    id: 'chunks',
-    label: '3 Chunks',
-    icon: <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />,
-    template:
-      'Elegí 3 chunks útiles para hablar de Historia, Geopolítica o Astropolítica sacados de mis fuentes activas. Dame significado, ejemplo histórico, fuente exacta y 1 consigna.',
-  },
-  {
-    id: 'mision',
-    label: 'Crisis Room',
-    icon: <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />,
-    template:
-      'Armá una mini-misión de 5 minutos estilo Crisis Room usando chunks de mi bitácora y al menos 2 conectores de mi Infografía, incluyendo 1 frase con error escondido.',
-  },
-  {
-    id: 'auditoria',
-    label: '4 Errores',
+    id: 'lets_go',
+    label: "Let's go",
+    command: "Let's go",
     icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
-    template:
-      'Dame 4 frases cortas de historia militar/astropolítica con errores típicos (was/acción, some/any, them, sin conectores) para que yo las corrija.',
+  },
+  {
+    id: 'repaso',
+    label: 'Repaso',
+    command: 'Repaso',
+    icon: <Repeat className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'vocabulario',
+    label: 'Vocabulario',
+    command: 'Vocabulario',
+    icon: <BookMarked className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'writing',
+    label: 'Writing',
+    command: 'Writing',
+    icon: <PenLine className="h-3.5 w-3.5" aria-hidden="true" />,
   },
 ];
 
-const CHUNKS_LAUNCH_PROMPT =
-  'Elegí solo 3 chunks útiles para Historia, Geopolítica o Astropolítica de mis fuentes activas. Dame significado, ejemplo histórico, cita y 1 consigna.';
+const EXTRA_CHIPS: CommandChip[] = [
+  {
+    id: 'gramatica',
+    label: 'Gramática',
+    command: 'Gramática',
+    icon: <Wrench className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'reading',
+    label: 'Reading',
+    command: 'Reading',
+    icon: <BookText className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'listening',
+    label: 'Listening',
+    command: 'Listening',
+    icon: <Headphones className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'speaking',
+    label: 'Speaking',
+    command: 'Speaking',
+    icon: <Mic className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'examen',
+    label: 'Examen',
+    command: 'Examen',
+    icon: <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'mis_errores',
+    label: 'Mis errores',
+    command: 'Mis errores',
+    icon: <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+];
 
-const MISSION_LAUNCH_PROMPT =
-  'Armá una mini-misión Crisis Room sobre la Guerra Fría o el espacio usando "according to", "in the long run" y conectores de contraste, con 1 error escondido para detectar.';
-
-const CORRECTION_STARTER =
-  'I study military history from time to time. According to my books, in 1973 oil prices was increased. I want to read more because in the long run it helps me.';
+const QUICK_LINKS: Array<{ id: ChatMode; label: string; command: string }> = [
+  { id: 'repaso', label: 'Repaso', command: 'Repaso' },
+  { id: 'gramatica', label: 'Gramática', command: 'Gramática' },
+  { id: 'reading', label: 'Reading', command: 'Reading' },
+  { id: 'examen', label: 'Examen', command: 'Examen' },
+  { id: 'mis_errores', label: 'Mis errores', command: 'Mis errores' },
+];
 
 function formatClock(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -104,6 +148,7 @@ export function TutorChat({
 }: TutorChatProps) {
   const [input, setInput] = useState('');
   const [mode, setMode] = useState<ChatMode>('libre');
+  const [showAllCommands, setShowAllCommands] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -111,7 +156,7 @@ export function TutorChat({
   useEffect(() => {
     if (prefillPrompt) {
       setInput(prefillPrompt);
-      setMode('mision');
+      setMode('repaso');
       onPrefillConsumed();
       textareaRef.current?.focus();
     }
@@ -129,6 +174,15 @@ export function TutorChat({
     if (!trimmed || sending) return;
     setInput('');
     await onSend(trimmed, mode);
+  };
+
+  const handleCommandClick = (chip: CommandChip) => {
+    setMode(chip.id);
+    if (!input.trim() && !sending) {
+      void onSend(chip.command, chip.id);
+    } else {
+      textareaRef.current?.focus();
+    }
   };
 
   const handleCopy = async (id: string, text: string) => {
@@ -166,7 +220,7 @@ export function TutorChat({
                 ¿Qué practicamos hoy?
               </h2>
               <p className="mx-auto mt-2.5 max-w-lg text-sm leading-relaxed text-[var(--text-muted)]">
-                Tu tutor A2 → B1 conectado a tus apuntes de Historia, Geopolítica y Astropolítica.
+                Tu profesor personal A2 → B1: chunks reales, autocorrección con pistas y un paso a la vez.
               </p>
             </div>
 
@@ -207,7 +261,9 @@ export function TutorChat({
                 <button
                   type="button"
                   onClick={onToggleTimer}
-                  aria-label={timerRunning ? 'Pausar rutina de 30 minutos' : 'Iniciar rutina de 30 minutos'}
+                  aria-label={
+                    timerRunning ? 'Pausar rutina de 30 minutos' : 'Iniciar rutina de 30 minutos'
+                  }
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-white transition hover:opacity-90"
                 >
                   {timerRunning ? (
@@ -235,17 +291,17 @@ export function TutorChat({
                 type="button"
                 disabled={sending}
                 onClick={() => {
-                  setMode('chunks');
-                  void onSend(CHUNKS_LAUNCH_PROMPT, 'chunks');
+                  setMode('lets_go');
+                  void onSend("Let's go", 'lets_go');
                 }}
                 className="surface-card card-interactive flex flex-col items-start rounded-2xl p-4 text-left disabled:opacity-60"
               >
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)]">
-                  <BookMarked className="h-4.5 w-4.5" aria-hidden="true" />
+                  <Sparkles className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Cazar 3 chunks</p>
+                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Let&apos;s go</p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Extraé 3 bloques reales de tus apuntes.
+                  Sesión guiada de 20–30 min: repaso, chunks y práctica paso a paso.
                 </p>
               </button>
 
@@ -253,17 +309,17 @@ export function TutorChat({
                 type="button"
                 disabled={sending}
                 onClick={() => {
-                  setMode('mision');
-                  void onSend(MISSION_LAUNCH_PROMPT, 'mision');
+                  setMode('vocabulario');
+                  void onSend('Vocabulario', 'vocabulario');
                 }}
                 className="surface-card card-interactive flex flex-col items-start rounded-2xl p-4 text-left disabled:opacity-60"
               >
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--warm-soft)] text-[var(--warm-text)]">
-                  <Crosshair className="h-4.5 w-4.5" aria-hidden="true" />
+                  <BookMarked className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Misión Crisis Room</p>
+                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Vocabulario</p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Reto de 5 min con un error escondido.
+                  Cazá 2–3 chunks (60 % cotidiano / 40 % Historia) y apropiatelos.
                 </p>
               </button>
 
@@ -271,39 +327,55 @@ export function TutorChat({
                 type="button"
                 disabled={sending}
                 onClick={() => {
-                  setMode('corregir');
-                  setInput((prev) => (prev.trim() ? prev : CORRECTION_STARTER));
-                  textareaRef.current?.focus();
+                  setMode('writing');
+                  void onSend('Writing', 'writing');
                 }}
                 className="surface-card card-interactive flex flex-col items-start rounded-2xl p-4 text-left disabled:opacity-60"
               >
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--success-soft)] text-[var(--success)]">
-                  <ShieldAlert className="h-4.5 w-4.5" aria-hidden="true" />
+                  <PenLine className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Corregir mi texto</p>
+                <p className="mt-3 text-sm font-semibold text-[var(--text)]">Writing · Diario</p>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                  Escribí 2–3 oraciones y recibí auditoría B1.
+                  Escribí 5–7 líneas de tu día y autocorregite con pistas.
                 </p>
               </button>
             </div>
 
-            {/* Subtle Secondary Links */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)]">
+            {/* Lightweight Quick-Command Row */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs text-[var(--text-muted)]">
+              {QUICK_LINKS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => {
+                    setMode(item.id);
+                    void onSend(item.command, item.id);
+                  }}
+                  className="rounded-full px-2 py-0.5 transition hover:bg-[var(--surface-muted)] hover:text-[var(--text)] disabled:opacity-50"
+                >
+                  {item.label}
+                </button>
+              ))}
+              <span aria-hidden="true" className="text-[var(--border)]">
+                ·
+              </span>
               <button
                 type="button"
                 onClick={onGoToSpeaking}
                 className="inline-flex items-center gap-1 font-medium text-[var(--warm-text)] hover:underline"
               >
-                <span>¿Preferís hablar? Ir a Speaking Studio</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Speaking Studio</span>
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={onOpenSources}
-                className="inline-flex items-center gap-1.5 hover:text-[var(--text)] hover:underline"
+                className="inline-flex items-center gap-1 hover:text-[var(--text)] hover:underline"
               >
                 <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-                <span>Ver {activeSourceCount} fuentes activas</span>
+                <span>{activeSourceCount} fuentes</span>
               </button>
             </div>
           </div>
@@ -327,7 +399,7 @@ export function TutorChat({
                       <span className="truncate">
                         {msg.citedSources && msg.citedSources.length > 0
                           ? `Contexto: ${msg.citedSources.slice(0, 3).join(' · ')}${msg.citedSources.length > 3 ? '…' : ''}`
-                          : 'Tutor A2 → B1'}
+                          : 'Profesor A2 → B1'}
                       </span>
                       <button
                         type="button"
@@ -369,28 +441,38 @@ export function TutorChat({
         className="shrink-0 bg-gradient-to-t from-[var(--bg)] via-[var(--bg)] to-[var(--bg)]/80 px-4 pb-3.5 pt-1 sm:px-6"
       >
         <div className="mx-auto max-w-3xl space-y-2">
-          {/* Slim utility row */}
+          {/* Primary Command Row */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="thin-scroll flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {MODE_CHIPS.map((m) => (
+              {PRIMARY_CHIPS.map((chip) => (
                 <button
-                  key={m.id}
+                  key={chip.id}
                   type="button"
-                  onClick={() => {
-                    setMode(m.id);
-                    setInput((prev) => (prev.trim() ? prev : m.template));
-                    textareaRef.current?.focus();
-                  }}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                    mode === m.id
+                  disabled={sending}
+                  onClick={() => handleCommandClick(chip)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-50 ${
+                    mode === chip.id
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
                       : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  {m.icon}
-                  {m.label}
+                  {chip.icon}
+                  {chip.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setShowAllCommands((prev) => !prev)}
+                aria-expanded={showAllCommands}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-[var(--border)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text)]"
+              >
+                <span>{showAllCommands ? 'Menos' : '+ Comandos'}</span>
+                {showAllCommands ? (
+                  <ChevronUp className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                )}
+              </button>
             </div>
 
             <div className="flex shrink-0 items-center gap-2 text-[11px] text-[var(--text-muted)]">
@@ -416,6 +498,28 @@ export function TutorChat({
             </div>
           </div>
 
+          {/* Expandable Extra Commands Row */}
+          {showAllCommands && (
+            <div className="panel-enter flex flex-wrap items-center gap-1.5">
+              {EXTRA_CHIPS.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => handleCommandClick(chip)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition disabled:opacity-50 ${
+                    mode === chip.id
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {chip.icon}
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Rounded composer container */}
           <div className="flex items-end gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-sm transition focus-within:border-[var(--accent)]">
             <textarea
@@ -429,7 +533,7 @@ export function TutorChat({
                 }
               }}
               rows={2}
-              placeholder="Escribí en inglés tus 2–3 oraciones usando tus chunks o pedí una misión…"
+              placeholder="Respondé en inglés, pegá tu diario o escribí un comando (Let's go, Repaso, Examen…)"
               aria-label="Mensaje para el tutor de inglés"
               className="max-h-36 min-h-[46px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed focus:outline-none"
             />

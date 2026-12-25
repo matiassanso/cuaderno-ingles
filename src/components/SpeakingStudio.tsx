@@ -36,10 +36,10 @@ interface SpeakingStudioProps {
 }
 
 const TOPIC_PROMPTS = [
-  'Contá en 60 segundos qué estudiaste hoy en Historia o Geopolítica.',
-  'Compará el programa Apollo (1960s) con Artemis usando comparativos y conectores.',
-  'Explicá las consecuencias de la Crisis del Petróleo de 1973 usando "according to" y "as a result".',
-  'Contá tu rutina semanal de lectura e inglés usando "from time to time" e "in the long run".',
+  'Contá en 60 segundos cómo fue tu día hoy, tus clases o tu rutina (usando conectores: because, so, then, also).',
+  'Contá un hábito o plan de esta semana (lectura, universidad o tecnología) usando "from time to time" e "in the long run".',
+  'Explicá qué estudiaste recientemente en Historia o Geopolítica usando "according to" y pasado simple activo.',
+  'Hablá 1 minuto sobre el espacio (outer space / space domain): compará Apollo con Artemis sin pluralizar adjetivos.',
 ];
 
 function formatTimer(sec: number): string {

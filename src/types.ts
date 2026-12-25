@@ -28,7 +28,22 @@ export interface ChunkItem {
   updatedAt?: number;
 }
 
-export type ChatMode = 'libre' | 'corregir' | 'chunks' | 'mision' | 'auditoria';
+export type ChatMode =
+  | 'libre'
+  | 'lets_go'
+  | 'repaso'
+  | 'gramatica'
+  | 'reading'
+  | 'listening'
+  | 'writing'
+  | 'speaking'
+  | 'vocabulario'
+  | 'examen'
+  | 'mis_errores'
+  | 'corregir'
+  | 'chunks'
+  | 'mision'
+  | 'auditoria';
 
 export interface ChatMessage {
   id: string;
