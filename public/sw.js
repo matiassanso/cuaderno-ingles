@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cuaderno-ingles-v1';
+const CACHE_NAME = 'cuaderno-ingles-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',

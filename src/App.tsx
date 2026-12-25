@@ -67,6 +67,28 @@ interface BeforeInstallPromptEvent extends Event {
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
+const GEMINI_KEY_STORAGE = 'cuaderno_ingles_gemini_key';
+
+function readStoredGeminiKey(): string {
+  try {
+    return window.localStorage.getItem(GEMINI_KEY_STORAGE)?.trim() || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredGeminiKey(key: string, remember: boolean): void {
+  try {
+    if (key && remember) {
+      window.localStorage.setItem(GEMINI_KEY_STORAGE, key);
+    } else {
+      window.localStorage.removeItem(GEMINI_KEY_STORAGE);
+    }
+  } catch {
+    // Ignore storage restrictions (e.g. private browsing)
+  }
+}
+
 function readInitialTab(): MainTab {
   if (typeof window === 'undefined') return 'chat';
   const param = new URLSearchParams(window.location.search).get('tab');
@@ -110,8 +132,16 @@ export default function App() {
   });
 
   const [hasServerGeminiKey, setHasServerGeminiKey] = useState(false);
-  // Stored in memory only (never localStorage) for security.
-  const [clientGeminiKey, setClientGeminiKey] = useState('');
+  const [clientGeminiKey, setClientGeminiKey] = useState<string>(() => readStoredGeminiKey());
+  const [keyRemembered, setKeyRemembered] = useState<boolean>(() => Boolean(readStoredGeminiKey()));
+
+  const handleSaveClientKey = useCallback((key: string, remember: boolean) => {
+    const clean = key.trim();
+    setClientGeminiKey(clean);
+    const shouldRemember = Boolean(clean && remember);
+    writeStoredGeminiKey(clean, shouldRemember);
+    setKeyRemembered(shouldRemember);
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [addSourceOpen, setAddSourceOpen] = useState(false);
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
@@ -964,7 +994,8 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         hasServerGeminiKey={hasServerGeminiKey}
         clientGeminiKey={clientGeminiKey}
-        onSaveClientKey={setClientGeminiKey}
+        isKeyRemembered={keyRemembered}
+        onSaveClientKey={handleSaveClientKey}
         driveFolderUrl={folderUrl}
       />
 

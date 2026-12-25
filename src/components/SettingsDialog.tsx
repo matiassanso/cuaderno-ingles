@@ -6,7 +6,8 @@ interface SettingsDialogProps {
   onClose: () => void;
   hasServerGeminiKey: boolean;
   clientGeminiKey: string;
-  onSaveClientKey: (key: string) => void;
+  isKeyRemembered: boolean;
+  onSaveClientKey: (key: string, remember: boolean) => void;
   driveFolderUrl: string;
 }
 
@@ -15,15 +16,20 @@ export function SettingsDialog({
   onClose,
   hasServerGeminiKey,
   clientGeminiKey,
+  isKeyRemembered,
   onSaveClientKey,
   driveFolderUrl,
 }: SettingsDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(clientGeminiKey);
+  const [remember, setRemember] = useState<boolean>(() =>
+    clientGeminiKey ? isKeyRemembered : true
+  );
 
   useEffect(() => {
     setDraft(clientGeminiKey);
-  }, [clientGeminiKey, open]);
+    setRemember(clientGeminiKey ? isKeyRemembered : true);
+  }, [clientGeminiKey, isKeyRemembered, open]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -37,7 +43,7 @@ export function SettingsDialog({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveClientKey(draft.trim());
+    onSaveClientKey(draft.trim(), remember);
     onClose();
   };
 
@@ -93,13 +99,33 @@ export function SettingsDialog({
                 </p>
               </div>
             </div>
+          ) : clientGeminiKey && isKeyRemembered ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] p-3 text-sm text-[var(--success)]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-medium">Clave guardada en este dispositivo</p>
+                <p className="mt-0.5 text-xs opacity-90">
+                  Está guardada solo en el almacenamiento local de este navegador, nunca se sube al servidor ni a GitHub, y podés borrarla cuando quieras.
+                </p>
+              </div>
+            </div>
+          ) : clientGeminiKey ? (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] p-3 text-sm text-[var(--success)]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-medium">Clave activa solo para esta sesión</p>
+                <p className="mt-0.5 text-xs opacity-90">
+                  Se borrará automáticamente al cerrar o recargar la página.
+                </p>
+              </div>
+            </div>
           ) : (
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-soft)] p-3 text-sm text-[var(--warning)]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
-                <p className="font-medium">Todavía no hay clave en el servidor</p>
+                <p className="font-medium">Configurá tu clave de Gemini API</p>
                 <p className="mt-0.5 text-xs opacity-90">
-                  Podés pegar tu clave temporalmente abajo para usar el tutor y el análisis de audio ahora mismo. Solo se mantiene en memoria durante esta sesión.
+                  Pegá tu clave abajo para activar el tutor y el análisis de audio. Si activás «Recordar clave en este dispositivo», no tendrás que volver a pegarla cada vez que abras el cuaderno.
                 </p>
               </div>
             </div>
@@ -131,6 +157,27 @@ export function SettingsDialog({
               </a>
             </div>
 
+            <label
+              htmlFor="remember-gemini-key"
+              className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs"
+            >
+              <input
+                id="remember-gemini-key"
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+              />
+              <span>
+                <span className="block font-medium text-[var(--text)]">
+                  Recordar clave en este dispositivo
+                </span>
+                <span className="mt-0.5 block text-[var(--text-muted)]">
+                  Se guarda solo en el almacenamiento local de este navegador (nunca se sube al servidor ni a GitHub). Usalo solo en tus dispositivos personales.
+                </span>
+              </span>
+            </label>
+
             {driveFolderUrl && (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs text-[var(--text-muted)]">
                 <p className="font-medium text-[var(--text)]">Carpeta vinculada: INGLES</p>
@@ -147,16 +194,17 @@ export function SettingsDialog({
             )}
 
             <div className="flex items-center justify-end gap-2 pt-2">
-              {clientGeminiKey && (
+              {(clientGeminiKey || isKeyRemembered) && (
                 <button
                   type="button"
                   onClick={() => {
-                    onSaveClientKey('');
+                    onSaveClientKey('', false);
                     setDraft('');
+                    setRemember(true);
                   }}
                   className="mr-auto rounded-lg px-3 py-2 text-xs font-medium text-[var(--danger)] transition hover:bg-[var(--danger-soft)]"
                 >
-                  Quitar clave local
+                  {isKeyRemembered ? 'Borrar clave guardada' : 'Quitar clave'}
                 </button>
               )}
               <button
